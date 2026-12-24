@@ -1,7 +1,7 @@
 // Scenario setup + position helpers.
 
 // Valid scenario ids, in the order they appear in the dropdown.
-const SCENARIOS = ['kq', 'resetMate', 'customFen'];
+const SCENARIOS = ['kq', 'kr', 'resetMate', 'customFen'];
 
 function normalizeScenario(value) {
     return SCENARIOS.includes(value) ? value : 'kq';
@@ -115,6 +115,11 @@ function setupScenarioPosition() {
         }
         moveHistory = [];
         premoves = [];
+        return true;
+    }
+
+    if (currentScenario === 'kr') {
+        generateRandomPosition('r');
         return true;
     }
 

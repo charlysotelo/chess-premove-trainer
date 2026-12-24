@@ -5,7 +5,7 @@ function updateScenarioVideo() {
     const iframe = document.getElementById('scenarioVideo');
     if (!tile || !iframe) return;
 
-    // Hide by default (e.g. Custom FEN)
+    // Hide by default (no tutorial for K+R vs K or Custom FEN)
     let src = '';
 
     if (currentScenario === 'resetMate') {
