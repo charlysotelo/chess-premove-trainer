@@ -61,14 +61,14 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-The libraries and piece images load from public CDNs, so you need a network
-connection.
+The libraries load from public CDNs, so you need a network connection.
 
 ## Project layout
 
 ```
 index.html               Page markup; loads the CDN libraries and the app scripts in order
 css/trainer.css          All styling, including the square highlight classes
+img/chesspieces/         Chess piece images used by the board
 js/trainer.state.js      Shared game state (plain top-level variables)
 js/trainer.pmdbg.js      Opt-in debug logging
 js/trainer.scenarios.js  Position generation, custom FEN validation, FEN helpers
@@ -119,5 +119,8 @@ premove behavior in the pull request.
 - [chess.js](https://github.com/jhlywa/chess.js) 0.10.3 for move legality and
   game state
 - [chessboard.js](https://chessboardjs.com/) 1.0.0 for the board and
-  drag-and-drop, with its Wikipedia piece set
+  drag-and-drop. The piece images in `img/chesspieces/wikipedia/` are
+  chessboard.js's "wikipedia" set (originally drawn by Colin M.L. Burnett for
+  Wikimedia Commons), kept in this repo so the board doesn't depend on
+  hotlinking them
 - [jQuery](https://jquery.com/) 3.6.0, which chessboard.js needs

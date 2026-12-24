@@ -649,7 +649,9 @@ function initTrainer() {
         onDrop: onDrop,
         onSnapEnd: onSnapEnd,
         onSnapbackEnd: onSnapbackEnd,
-        pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
+        // Served from this repo: the copies on chessboardjs.com sit behind a
+        // bot check and fail to load when hotlinked.
+        pieceTheme: 'img/chesspieces/wikipedia/{piece}.png',
     };
 
     board = Chessboard('board', config);
