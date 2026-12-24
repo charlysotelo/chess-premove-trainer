@@ -1,18 +1,28 @@
 // Scenario setup + position helpers.
 
-function generateRandomPosition() {
+// Valid scenario ids, in the order they appear in the dropdown.
+const SCENARIOS = ['kq', 'kr', 'resetMate', 'customFen'];
+
+function normalizeScenario(value) {
+    return SCENARIOS.includes(value) ? value : 'kq';
+}
+
+// Random K + piece vs K position, White to move. `pieceType` is a chess.js
+// piece letter: 'q' for K+Q vs K, 'r' for K+R vs K.
+function generateRandomPosition(pieceType) {
+    const type = pieceType || 'q';
     game.clear();
 
     // Place white king
     let wkPos = getRandomSquare();
     game.put({ type: 'k', color: 'w' }, wkPos);
 
-    // Place white queen (not adjacent to white king)
-    let wqPos;
+    // Place the white piece (not adjacent to white king)
+    let piecePos;
     do {
-        wqPos = getRandomSquare();
-    } while (wqPos === wkPos || areAdjacent(wkPos, wqPos));
-    game.put({ type: 'q', color: 'w' }, wqPos);
+        piecePos = getRandomSquare();
+    } while (piecePos === wkPos || areAdjacent(wkPos, piecePos));
+    game.put({ type, color: 'w' }, piecePos);
 
     // Place black king (not adjacent to any white piece and not in check initially)
     let bkPos;
@@ -22,13 +32,13 @@ function generateRandomPosition() {
         attempts++;
         if (attempts > 100) {
             // Reset and try again
-            return generateRandomPosition();
+            return generateRandomPosition(type);
         }
     } while (
         bkPos === wkPos ||
-        bkPos === wqPos ||
+        bkPos === piecePos ||
         areAdjacent(bkPos, wkPos) ||
-        areAdjacent(bkPos, wqPos) ||
+        areAdjacent(bkPos, piecePos) ||
         isSquareAttacked(bkPos)
     );
     game.put({ type: 'k', color: 'b' }, bkPos);
@@ -92,7 +102,7 @@ function setupResetMatePosition() {
 function setupScenarioPosition() {
     if (currentScenario === 'resetMate') {
         setupResetMatePosition();
-        return;
+        return true;
     }
 
     if (currentScenario === 'customFen') {
@@ -108,9 +118,47 @@ function setupScenarioPosition() {
         return true;
     }
 
+    if (currentScenario === 'kr') {
+        generateRandomPosition('r');
+        return true;
+    }
+
     // default: KQ vs K randomized
-    generateRandomPosition();
+    generateRandomPosition('q');
     return true;
+}
+
+// Returns an error message if `fen` is not a playable position, or '' if it
+// is. chess.js 0.10.3 accepts FENs with no kings, or with the side that just
+// moved still in check, both of which break the game loop.
+function validateScenarioFen(fen) {
+    const test = new Chess();
+    let ok = false;
+    try {
+        ok = test.load(fen);
+    } catch (e) {
+        ok = false;
+    }
+    if (!ok) return 'Invalid FEN. Please check the format and try again.';
+
+    const placement = fen.split(/\s+/)[0];
+    const whiteKings = (placement.match(/K/g) || []).length;
+    const blackKings = (placement.match(/k/g) || []).length;
+    if (whiteKings !== 1 || blackKings !== 1) {
+        return 'The position needs exactly one white king and one black king.';
+    }
+
+    // The side that is not to move must not be in check.
+    const parts = test.fen().split(' ');
+    parts[1] = parts[1] === 'w' ? 'b' : 'w';
+    parts[3] = '-';
+    const flipped = new Chess();
+    if (flipped.load(parts.join(' ')) && flipped.in_check()) {
+        return 'Illegal position: the side that just moved is in check.';
+    }
+
+    if (test.game_over()) return 'That position is already over (checkmate or draw).';
+    return '';
 }
 
 function getRandomSquare() {
@@ -131,7 +179,7 @@ function areAdjacent(sq1, sq2) {
 function isSquareAttacked(square) {
     // True if any piece of the side to move (white during setup) can move to
     // this square. Good enough for placement checks on a sparse board.
-    return game.moves({ verbose: true }).some(move => move.to === square);
+    return game.moves({ verbose: true }).some((move) => move.to === square);
 }
 
 function fenToPosition(fen) {
@@ -157,7 +205,7 @@ function fenToPosition(fen) {
                 b: 'B',
                 r: 'R',
                 q: 'Q',
-                k: 'K'
+                k: 'K',
             };
             const type = typeMap[pieceLetter];
             const file = files[fileIndex];

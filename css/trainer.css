@@ -141,7 +141,7 @@ button {
     font-size: 16px;
     margin: 5px;
     cursor: pointer;
-    background-color: #4CAF50;
+    background-color: #4caf50;
     color: white;
     border: none;
     border-radius: 5px;
@@ -207,12 +207,12 @@ kbd {
     min-width: 150px;
 }
 
-.controls input[type="range"] {
+.controls input[type='range'] {
     flex: 1;
 }
 
 .controls select,
-.controls input[type="text"] {
+.controls input[type='text'] {
     flex: 1;
     min-width: 0;
     padding: 8px;
@@ -247,7 +247,7 @@ kbd {
 }
 
 .timer.active {
-    background-color: #4CAF50;
+    background-color: #4caf50;
     color: white;
 }
 

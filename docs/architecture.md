@@ -28,8 +28,10 @@ in order as soon as it's legally White's turn.
 
 ### `onDragStart(source, piece)`
 Records `dragStartedOnTurn` (whose turn it was in `game` at drag start) and
-`lastDragSource`. Refuses to start a drag if the game is over, either clock
-has hit 0, or the piece being dragged is Black's. Note it captures the turn
+`dragStartedInGame` (the current `gameGeneration`). Refuses to start a drag
+unless `isGameLive()` (a position is loaded, chess.js doesn't consider the
+game over, and neither clock has hit 0), or if the piece being dragged is
+Black's. Note it captures the turn
 *at drag start*, not at drop — this matters because the turn can flip to
 White mid-drag if a delayed Black move resolves while the player is dragging.
 
@@ -40,7 +42,13 @@ Decides whether the drop is a **real move** or a **premove**:
 treatAsPremove = (dragStartedOnTurn === 'b') || (currentTurn === 'b')
 ```
 
-i.e. if it was Black's turn either when the drag started *or* when it ended,
+First, the drop is snapped back if the game stopped being live while the
+piece was in the air (a clock flagged, or the player started a new position,
+which bumps `gameGeneration`). Without this, a drag that began before a
+flag would still play a move and schedule a Black reply after the game had
+ended.
+
+Then: if it was Black's turn either when the drag started *or* when it ended,
 treat it as a premove rather than a real move. This OR is deliberate — it
 covers the case where Black's turn started, the player began dragging, and
 then White's turn resumed before they dropped (still should count as
@@ -131,13 +139,23 @@ only renders highlights; the preview render waits for `onSnapEnd`.
   `blackMoveTimeout` (without this, a scheduled Black move could fire *after*
   time ran out and keep the game going), wipes the premove queue, sets the
   status verdict, and records the result. The verdict for a White flag is
-  material-aware via `blackHasMatingMaterial()` — a lone Black king (or king
-  + single minor) makes it a draw; otherwise White loses on time. This
-  matters for Custom FEN scenarios where Black has real material.
+  material-aware via `hasMatingMaterial('b')` — a lone Black king (or king
+  + single minor) makes it a draw; otherwise White loses on time. A Black
+  flag is checked the same way with `hasMatingMaterial('w')`. This matters
+  for Custom FEN scenarios where both sides can have real material. It also
+  clears `gameActive`, so nothing can be played after the flag.
   `executeNextPremove()` also routes through it when the 0.1s-per-premove
   execution cost drains White's clock mid-queue, which previously froze the
   game silently. `applyTimeSetting` passes `{ record: false }` so ending a
-  game by dragging a time slider to 0 doesn't pollute the stats.
+  game by dragging a time slider to 0 doesn't pollute the stats. When no game
+  is in progress, `applyTimeSetting` only changes `initialWhiteTime` /
+  `initialBlackTime` (used by the next `resetBoard()`), so a slider can't
+  put time back on a finished game's clock.
+- `gameActive` (`js/trainer.state.js`) is true from a successful
+  `resetBoard()` until a clock flags or the Custom FEN prompt is shown
+  (`showCustomFenPrompt()`, which also stops the clocks and clears the
+  board). Checkmate and draws are read from `game` itself;
+  `isGameLive()` combines the two with the clock checks.
 - Results are recorded once per game (`resultRecorded`, reset in
   `resetBoard()`): `maybeRecordGameEnd()` runs after every real move, Black
   move, and premove execution; `recordGameEnd(kind)` updates the win/loss/draw
@@ -165,21 +183,28 @@ advance" style reports.
 
 ## Scenarios (`js/trainer.scenarios.js`)
 
-Three modes, selected via the `#scenarioSelect` dropdown and dispatched by
+Four modes, selected via the `#scenarioSelect` dropdown (valid ids are in
+`SCENARIOS`, checked by `normalizeScenario()`) and dispatched by
 `setupScenarioPosition()`:
 
-- **`kq`** (default): `generateRandomPosition()` places a White king, White
-  queen (not adjacent to the king), and Black king randomly, ensuring Black
-  isn't already in check/adjacent/overlapping. Retries via recursion on
-  excessive placement failures.
+- **`kq`** (default) and **`kr`**: `generateRandomPosition(pieceType)` places
+  a White king, a White queen (`'q'`) or rook (`'r'`) not adjacent to the
+  king, and a Black king randomly, ensuring Black isn't already in
+  check/adjacent/overlapping. Retries via recursion on excessive placement
+  failures.
 - **`resetMate`**: `setupResetMatePosition()` puts the full White back rank
   (minus pawns) on its starting squares and places the Black king randomly
   on a square that's empty, not adjacent to the White king, and not already
   in check — verified by cloning the position into a temporary `Chess()`
   instance with the side-to-move flipped.
-- **`customFen`**: the player pastes an arbitrary FEN (`loadCustomFenFromInput`
-  in `trainer.engine.js` validates it against a scratch `Chess()` instance
-  before committing); no auto-generation involved.
+- **`customFen`**: the player pastes an arbitrary FEN; no auto-generation
+  involved. `loadCustomFenFromInput` (in `trainer.engine.js`) runs it through
+  `validateScenarioFen()`, which loads it into a scratch `Chess()` and also
+  requires exactly one king per side, the side not to move not in check, and
+  a position that isn't already over. chess.js 0.10.3 accepts all of those,
+  and each breaks the game loop. Selecting Custom FEN with nothing loaded
+  shows an empty board with the clocks stopped; selecting it again later
+  replays the last loaded FEN.
 
 `fenToPosition(fen)` converts a FEN placement field into the
 `{square: pieceCode}` object shape chessboardjs's `board.position()` expects

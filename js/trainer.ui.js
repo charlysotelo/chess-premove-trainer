@@ -5,7 +5,7 @@ function updateScenarioVideo() {
     const iframe = document.getElementById('scenarioVideo');
     if (!tile || !iframe) return;
 
-    // Hide by default (e.g. Custom FEN)
+    // Hide by default (no tutorial for K+R vs K or Custom FEN)
     let src = '';
 
     if (currentScenario === 'resetMate') {
@@ -42,7 +42,7 @@ function renderPremoveHighlights() {
     removeHighlights();
     if (premoves.length === 0) return;
 
-    const toSquares = new Set(premoves.map(pm => pm.to));
+    const toSquares = new Set(premoves.map((pm) => pm.to));
     const headSquares = new Set();
     for (const pm of premoves) {
         if (!toSquares.has(pm.from)) headSquares.add(pm.from);
@@ -94,9 +94,13 @@ function updateStatus() {
             status = '<span class="fail">Checkmate — White got mated!</span>';
         }
     } else if (game.in_stalemate()) {
-        status = 'Stalemate - Draw';
+        status = '<span class="warn">Stalemate — draw.</span>';
+    } else if (game.insufficient_material()) {
+        status = '<span class="warn">Draw — insufficient material.</span>';
+    } else if (game.in_threefold_repetition()) {
+        status = '<span class="warn">Draw by threefold repetition.</span>';
     } else if (game.in_draw()) {
-        status = 'Draw';
+        status = '<span class="warn">Draw by the 50-move rule.</span>';
     } else {
         if (game.in_check()) {
             const sideInCheck = game.turn() === 'w' ? 'White' : 'Black';
@@ -123,6 +127,8 @@ function updateTimerDisplay() {
         whiteTimerEl.classList.add('timeout');
     } else if (blackTime <= 0) {
         blackTimerEl.classList.add('timeout');
+    } else if (!gameActive || game.game_over()) {
+        // No game in progress: neither clock is running.
     } else if (premoveAutoPending && game.turn() === 'w') {
         // A premove is about to auto-execute; don't visually imply the user is "thinking".
     } else if (game.turn() === 'w') {
