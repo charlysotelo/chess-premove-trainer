@@ -7,8 +7,6 @@ finish the mate in time is to queue your next moves while Black is still
 
 **Try it:** https://charlysotelo.github.io/chess-premove-trainer/
 
-![Premove trainer: a K+Q vs K position with both clocks, a queued premove highlighted on the board, and the tutorial video beside it](docs/screenshot.png)
-
 ## How it works
 
 - White starts with 5 seconds (adjustable). Black has a long clock and plays a
