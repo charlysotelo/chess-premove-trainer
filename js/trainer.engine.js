@@ -58,13 +58,24 @@ function syncBoardDisplay(animate) {
     }
 }
 
+// True while moves can still be played: a position is loaded, nobody has
+// flagged, and chess.js doesn't consider the game over.
+function isGameLive() {
+    return isGameLiveIgnoringClocks() && whiteTime > 0 && blackTime > 0;
+}
+
+// Like isGameLive(), but still true at the instant a clock reaches zero,
+// before endGameByTimeout() has run.
+function isGameLiveIgnoringClocks() {
+    return gameActive && !game.game_over();
+}
+
 function onDragStart(source, piece) {
     dragStartedOnTurn = null;
     dragStartedAtMs = pmdbgNowMs();
 
     // Only allow dragging white pieces
-    if (game.game_over()) return false;
-    if (whiteTime <= 0 || blackTime <= 0) return false;
+    if (!isGameLive()) return false;
     if (piece.search(/^b/) !== -1) return false;
 
     dragStartedOnTurn = (() => {
@@ -74,6 +85,7 @@ function onDragStart(source, piece) {
             return null;
         }
     })();
+    dragStartedInGame = gameGeneration;
 
     // Only mark the drag as live once we know we're allowing it — a refused
     // drag never fires onDrop/onSnapEnd, which would leave the flag stuck
@@ -95,6 +107,14 @@ function onDrop(source, target) {
 
     if (!target || target === 'offboard') return 'snapback';
     if (source === target) return 'snapback';
+
+    // The game can end while a piece is in the air (a clock flags, or the
+    // player starts a new position). Without this check the drop would still
+    // play a move and schedule a Black reply after the game was over.
+    if (!isGameLive() || dragStartedInGame !== gameGeneration) {
+        pmdbgLog('drop_ignored_game_not_live', { source, target, dragStartedInGame, gameGeneration });
+        return 'snapback';
+    }
 
     const treatAsPremove = dragStartedOnTurn === 'b' || currentTurn === 'b';
     pmdbgLog('drop', {
@@ -389,13 +409,14 @@ function startTimer() {
     }, 100);
 }
 
-// True if black has enough material left to deliver mate (FIDE-style flag
-// rules, simplified): a lone king, or king + single minor piece, cannot win.
-function blackHasMatingMaterial() {
+// True if `color` ('w' or 'b') has enough material left to deliver mate
+// (FIDE-style flag rules, simplified): a lone king, or king + single minor
+// piece, cannot win, so the opponent flagging is a draw instead of a loss.
+function hasMatingMaterial(color) {
     const extras = [];
     for (const row of game.board()) {
         for (const p of row) {
-            if (p && p.color === 'b' && p.type !== 'k') extras.push(p.type);
+            if (p && p.color === color && p.type !== 'k') extras.push(p.type);
         }
     }
     if (extras.length === 0) return false;
@@ -410,20 +431,14 @@ function blackHasMatingMaterial() {
 function endGameByTimeout(side, options) {
     const opts = options || {};
 
-    if (timerInterval) {
-        clearInterval(timerInterval);
-        timerInterval = null;
-    }
-    if (blackMoveTimeout) {
-        clearTimeout(blackMoveTimeout);
-        blackMoveTimeout = null;
-    }
+    stopClocks();
+    gameActive = false;
     clearPremoves('timeout_' + side, { removeHighlights: true, snapBoard: true });
 
     pmdbgLog('game_ended_by_timeout', { side });
 
     if (side === 'w') {
-        if (blackHasMatingMaterial()) {
+        if (hasMatingMaterial('b')) {
             document.getElementById('status').innerHTML = '<span class="fail">Time out! White loses on time.</span>';
             if (opts.record !== false) recordGameEnd('loss');
         } else {
@@ -431,9 +446,13 @@ function endGameByTimeout(side, options) {
                 '<span class="warn">Time out! Draw — Black has insufficient material.</span>';
             if (opts.record !== false) recordGameEnd('draw');
         }
-    } else {
+    } else if (hasMatingMaterial('w')) {
         document.getElementById('status').innerHTML = '<span class="success">Black ran out of time! White wins!</span>';
         if (opts.record !== false) recordGameEnd('win');
+    } else {
+        document.getElementById('status').innerHTML =
+            '<span class="warn">Black ran out of time! Draw — White has insufficient material.</span>';
+        if (opts.record !== false) recordGameEnd('draw');
     }
 
     updateTimerDisplay();
@@ -504,12 +523,32 @@ function resetStats() {
     pmdbgLog('stats_reset');
 }
 
-function resetBoard() {
-    if (timerInterval) clearInterval(timerInterval);
+// Stops the clocks and any pending Black move without starting a new game.
+function stopClocks() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
     if (blackMoveTimeout) {
         clearTimeout(blackMoveTimeout);
         blackMoveTimeout = null;
     }
+}
+
+// Custom FEN mode with nothing loaded yet: empty board, clocks stopped.
+function showCustomFenPrompt() {
+    stopClocks();
+    clearPremoves('custom_fen_prompt', { removeHighlights: true, snapBoard: false });
+    gameActive = false;
+    game.clear();
+    syncBoardDisplay(false);
+    updateTimerDisplay();
+    document.getElementById('status').innerHTML = 'Custom Scenario: paste a FEN and click Load.';
+}
+
+function resetBoard() {
+    stopClocks();
+    gameGeneration += 1;
     clearPremoves('resetBoard', { removeHighlights: true, snapBoard: false });
     moveHistory = [];
     resultRecorded = false;
@@ -519,12 +558,11 @@ function resetBoard() {
 
     const ok = setupScenarioPosition();
     if (ok === false) {
-        syncBoardDisplay(false);
-        updateTimerDisplay();
-        document.getElementById('status').innerHTML = 'Custom Scenario: paste a FEN and click Load.';
+        showCustomFenPrompt();
         return;
     }
 
+    gameActive = true;
     syncBoardDisplay(false);
     updateTimerDisplay();
     updateStatus();
@@ -537,15 +575,23 @@ function resetBoard() {
 
 function applyTimeSetting(side, seconds) {
     const value = Math.max(0, Math.min(120, Number(seconds) || 0));
+    const live = isGameLiveIgnoringClocks();
     if (side === 'w') {
         initialWhiteTime = value;
-        whiteTime = value;
+        if (live) whiteTime = value;
     } else {
         initialBlackTime = value;
-        blackTime = value;
+        if (live) blackTime = value;
     }
 
-    if (timerInterval && (whiteTime <= 0 || blackTime <= 0)) {
+    if (!live) {
+        // No game in progress (flagged, mated, or nothing loaded): the new
+        // time applies from the next position. Changing the live clock here
+        // would let a finished game be played on with no clock running.
+        return;
+    }
+
+    if (whiteTime <= 0 || blackTime <= 0) {
         // Ended via a slider, not real play — don't count it in the stats.
         endGameByTimeout(whiteTime <= 0 ? 'w' : 'b', { record: false });
         return;
@@ -555,7 +601,7 @@ function applyTimeSetting(side, seconds) {
 }
 
 function setScenario(value) {
-    currentScenario = value === 'resetMate' ? 'resetMate' : value === 'customFen' ? 'customFen' : 'kq';
+    currentScenario = normalizeScenario(value);
     updateScenarioVideo();
 
     const customControls = document.getElementById('customScenarioControls');
@@ -568,11 +614,8 @@ function setScenario(value) {
         customControls.style.display = currentScenario === 'customFen' ? 'flex' : 'none';
     }
 
-    if (currentScenario === 'customFen') {
-        document.getElementById('status').innerHTML = 'Custom Scenario: paste a FEN and click Load.';
-        return;
-    }
-
+    // resetBoard() replays a previously loaded custom FEN, or shows the
+    // "paste a FEN" prompt (with the old game's clocks stopped) if none.
     resetBoard();
 }
 
@@ -586,16 +629,9 @@ function loadCustomFenFromInput() {
         return;
     }
 
-    const test = new Chess();
-    let ok = false;
-    try {
-        ok = test.load(fen);
-    } catch (e) {
-        ok = false;
-    }
-
-    if (!ok) {
-        setCustomFenError('Invalid FEN. Please check the format and try again.');
+    const error = validateScenarioFen(fen);
+    if (error) {
+        setCustomFenError(error);
         return;
     }
 
@@ -663,6 +699,7 @@ function initTrainer() {
     // Keyboard shortcut: N = new position (ignored while typing in inputs).
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'n' && e.key !== 'N') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
         const tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
         resetBoard();
@@ -721,12 +758,7 @@ function initTrainer() {
 
     const scenarioSelect = document.getElementById('scenarioSelect');
     if (scenarioSelect) {
-        currentScenario =
-            scenarioSelect.value === 'resetMate'
-                ? 'resetMate'
-                : scenarioSelect.value === 'customFen'
-                  ? 'customFen'
-                  : 'kq';
+        currentScenario = normalizeScenario(scenarioSelect.value);
         updateScenarioVideo();
         scenarioSelect.addEventListener('change', function () {
             setScenario(this.value);
