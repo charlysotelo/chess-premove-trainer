@@ -41,8 +41,9 @@ later files use globals defined in earlier ones (no modules, no imports):
 1. `js/trainer.state.js` — all shared mutable state (`game`, `board`,
    `premoves`, timers, etc.) as bare top-level `let` bindings.
 2. `js/trainer.pmdbg.js` — opt-in debug logging helpers.
-3. `js/trainer.scenarios.js` — position generation (random K+Q vs K, "reset
-   mate" random back-rank setup, custom FEN loading) and FEN⇄position helpers.
+3. `js/trainer.scenarios.js` — position generation (random K+Q vs K and
+   K+R vs K, "reset mate" random back-rank setup, custom FEN loading and
+   validation) and FEN⇄position helpers.
 4. `js/trainer.ui.js` — DOM/board rendering only (status text, timer display,
    highlight classes, the premove preview board position). No game-state
    mutation happens here.
@@ -56,6 +57,9 @@ later files use globals defined in earlier ones (no modules, no imports):
 `renderPremoveHighlights()`.
 
 ## Conventions
+
+- Format with Prettier using the repo's `.prettierrc` (single quotes, 4-space
+  indent, 120 columns): `npx prettier --write 'js/*.js' 'css/*.css' index.html`.
 
 - No modules/bundler — new code should keep using plain global functions and
   top-level `let` state in the existing files, matching the current style.
