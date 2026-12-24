@@ -26,14 +26,42 @@ function pmdbgNowMs() {
 
 function pmdbgState(extra) {
     let fen = '';
-    try { fen = game.fen(); } catch (e) { fen = ''; }
+    try {
+        fen = game.fen();
+    } catch (e) {
+        fen = '';
+    }
 
     return {
         t: new Date().toISOString(),
-        turn: (() => { try { return game.turn(); } catch (e) { return '?'; } })(),
-        inCheck: (() => { try { return game.in_check(); } catch (e) { return null; } })(),
-        inMate: (() => { try { return game.in_checkmate(); } catch (e) { return null; } })(),
-        gameOver: (() => { try { return game.game_over(); } catch (e) { return null; } })(),
+        turn: (() => {
+            try {
+                return game.turn();
+            } catch (e) {
+                return '?';
+            }
+        })(),
+        inCheck: (() => {
+            try {
+                return game.in_check();
+            } catch (e) {
+                return null;
+            }
+        })(),
+        inMate: (() => {
+            try {
+                return game.in_checkmate();
+            } catch (e) {
+                return null;
+            }
+        })(),
+        gameOver: (() => {
+            try {
+                return game.game_over();
+            } catch (e) {
+                return null;
+            }
+        })(),
         fen,
         whiteTime,
         blackTime,
@@ -41,7 +69,7 @@ function pmdbgState(extra) {
         premoveAutoPending,
         blackMoveTimeoutActive: !!blackMoveTimeout,
         premoveAutoTimeoutActive: !!premoveAutoTimeout,
-        ...(extra || {})
+        ...(extra || {}),
     };
 }
 

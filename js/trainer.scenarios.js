@@ -131,7 +131,7 @@ function areAdjacent(sq1, sq2) {
 function isSquareAttacked(square) {
     // True if any piece of the side to move (white during setup) can move to
     // this square. Good enough for placement checks on a sparse board.
-    return game.moves({ verbose: true }).some(move => move.to === square);
+    return game.moves({ verbose: true }).some((move) => move.to === square);
 }
 
 function fenToPosition(fen) {
@@ -157,7 +157,7 @@ function fenToPosition(fen) {
                 b: 'B',
                 r: 'R',
                 q: 'Q',
-                k: 'K'
+                k: 'K',
             };
             const type = typeMap[pieceLetter];
             const file = files[fileIndex];

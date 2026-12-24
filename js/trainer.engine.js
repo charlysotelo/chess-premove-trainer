@@ -21,11 +21,19 @@ function clearPremoves(reason, options) {
     }
 
     if (opts.removeHighlights !== false) {
-        try { removeHighlights(); } catch (e) { /* ignore */ }
+        try {
+            removeHighlights();
+        } catch (e) {
+            /* ignore */
+        }
     }
 
     if (opts.snapBoard !== false && board) {
-        try { syncBoardDisplay(false); } catch (e) { /* ignore */ }
+        try {
+            syncBoardDisplay(false);
+        } catch (e) {
+            /* ignore */
+        }
     }
 }
 
@@ -60,7 +68,11 @@ function onDragStart(source, piece) {
     if (piece.search(/^b/) !== -1) return false;
 
     dragStartedOnTurn = (() => {
-        try { return game.turn(); } catch (e) { return null; }
+        try {
+            return game.turn();
+        } catch (e) {
+            return null;
+        }
     })();
 
     // Only mark the drag as live once we know we're allowing it — a refused
@@ -74,20 +86,24 @@ function onDragStart(source, piece) {
 
 function onDrop(source, target) {
     const currentTurn = (() => {
-        try { return game.turn(); } catch (e) { return '?'; }
+        try {
+            return game.turn();
+        } catch (e) {
+            return '?';
+        }
     })();
 
     if (!target || target === 'offboard') return 'snapback';
     if (source === target) return 'snapback';
 
-    const treatAsPremove = (dragStartedOnTurn === 'b') || (currentTurn === 'b');
+    const treatAsPremove = dragStartedOnTurn === 'b' || currentTurn === 'b';
     pmdbgLog('drop', {
         source,
         target,
         dragStartedOnTurn,
         currentTurn,
         treatAsPremove,
-        dragHeldMs: Math.round(pmdbgNowMs() - (dragStartedAtMs || pmdbgNowMs()))
+        dragHeldMs: Math.round(pmdbgNowMs() - (dragStartedAtMs || pmdbgNowMs())),
     });
 
     if (treatAsPremove) {
@@ -118,7 +134,7 @@ function onDrop(source, target) {
         move = game.move({
             from: source,
             to: target,
-            promotion: 'q'
+            promotion: 'q',
         });
     } catch (e) {
         pmdbgWarn('real_move_threw', { source, target, error: String(e && (e.message || e)) });
@@ -201,12 +217,15 @@ function scheduleAutoPremoveExecution(delayMs) {
     }
     premoveAutoPending = true;
     pmdbgLog('auto_premove_scheduled', { delayMs });
-    premoveAutoTimeout = setTimeout(() => {
-        premoveAutoTimeout = null;
-        premoveAutoPending = false;
-        pmdbgLog('auto_premove_timeout_fired');
-        executeNextPremove();
-    }, Math.max(0, Number(delayMs) || 0));
+    premoveAutoTimeout = setTimeout(
+        () => {
+            premoveAutoTimeout = null;
+            premoveAutoPending = false;
+            pmdbgLog('auto_premove_timeout_fired');
+            executeNextPremove();
+        },
+        Math.max(0, Number(delayMs) || 0),
+    );
 }
 
 function executeNextPremove() {
@@ -235,7 +254,11 @@ function executeNextPremove() {
         }
 
         const pm = premoves.shift();
-        pmdbgLog('auto_premove_about_to_play', { from: pm && pm.from, to: pm && pm.to, remainingAfterShift: premoves.length });
+        pmdbgLog('auto_premove_about_to_play', {
+            from: pm && pm.from,
+            to: pm && pm.to,
+            remainingAfterShift: premoves.length,
+        });
         try {
             renderPremoveHighlights();
         } catch (e) {
@@ -245,7 +268,7 @@ function executeNextPremove() {
         const move = game.move({
             from: pm.from,
             to: pm.to,
-            promotion: 'q'
+            promotion: 'q',
         });
 
         if (move === null) {
@@ -255,7 +278,12 @@ function executeNextPremove() {
             return;
         }
 
-        pmdbgLog('auto_premove_played', { san: move && move.san, from: move && move.from, to: move && move.to, remainingQueue: premoves.length });
+        pmdbgLog('auto_premove_played', {
+            san: move && move.san,
+            from: move && move.from,
+            to: move && move.to,
+            remainingQueue: premoves.length,
+        });
 
         whiteTime = Math.max(0, whiteTime - 0.1);
         moveHistory.push(move);
@@ -290,8 +318,16 @@ function startTimer() {
         if (pmdbgEnabled()) {
             let currentTurn = null;
             let currentFen = null;
-            try { currentTurn = game.turn(); } catch (e) { currentTurn = '?'; }
-            try { currentFen = game.fen(); } catch (e) { currentFen = ''; }
+            try {
+                currentTurn = game.turn();
+            } catch (e) {
+                currentTurn = '?';
+            }
+            try {
+                currentFen = game.fen();
+            } catch (e) {
+                currentFen = '';
+            }
             if (pmdbgLastTurn !== currentTurn) {
                 pmdbgLog('timer_tick_turn_changed', { fromTurn: pmdbgLastTurn, toTurn: currentTurn });
                 pmdbgLastTurn = currentTurn;
@@ -312,7 +348,7 @@ function startTimer() {
             if (premoves.length > 0) {
                 pmdbgLog('timer_tick_skip_white_due_to_premoves_queued', {
                     premoveAutoPending,
-                    queuedPreview: premoves.slice(0, 5)
+                    queuedPreview: premoves.slice(0, 5),
                 });
 
                 if (!premoveAutoPending) {
@@ -320,7 +356,7 @@ function startTimer() {
                     if (now - pmdbgLastSuspiciousLogAt > 600) {
                         pmdbgLastSuspiciousLogAt = now;
                         pmdbgWarn('timer_tick_white_has_premoves_but_not_pending', {
-                            queuedPreview: premoves.slice(0, 5)
+                            queuedPreview: premoves.slice(0, 5),
                         });
                     }
                     try {
@@ -391,7 +427,8 @@ function endGameByTimeout(side, options) {
             document.getElementById('status').innerHTML = '<span class="fail">Time out! White loses on time.</span>';
             if (opts.record !== false) recordGameEnd('loss');
         } else {
-            document.getElementById('status').innerHTML = '<span class="warn">Time out! Draw — Black has insufficient material.</span>';
+            document.getElementById('status').innerHTML =
+                '<span class="warn">Time out! Draw — Black has insufficient material.</span>';
             if (opts.record !== false) recordGameEnd('draw');
         }
     } else {
@@ -443,17 +480,21 @@ function loadStats() {
                 wins: Number(s.wins) || 0,
                 losses: Number(s.losses) || 0,
                 draws: Number(s.draws) || 0,
-                bestRemaining: typeof s.bestRemaining === 'number' ? s.bestRemaining : null
+                bestRemaining: typeof s.bestRemaining === 'number' ? s.bestRemaining : null,
             };
         }
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+        /* ignore */
+    }
     return { wins: 0, losses: 0, draws: 0, bestRemaining: null };
 }
 
 function saveStats() {
     try {
         localStorage.setItem('premoveTrainerStats', JSON.stringify(stats));
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+        /* ignore */
+    }
 }
 
 function resetStats() {
@@ -514,7 +555,7 @@ function applyTimeSetting(side, seconds) {
 }
 
 function setScenario(value) {
-    currentScenario = value === 'resetMate' ? 'resetMate' : (value === 'customFen' ? 'customFen' : 'kq');
+    currentScenario = value === 'resetMate' ? 'resetMate' : value === 'customFen' ? 'customFen' : 'kq';
     updateScenarioVideo();
 
     const customControls = document.getElementById('customScenarioControls');
@@ -572,7 +613,7 @@ function initTrainer() {
         onDrop: onDrop,
         onSnapEnd: onSnapEnd,
         onSnapbackEnd: onSnapbackEnd,
-        pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+        pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
     };
 
     board = Chessboard('board', config);
@@ -606,13 +647,17 @@ function initTrainer() {
     // (capture phase runs before the descendants' delegated listeners).
     const boardEl = document.getElementById('board');
     if (boardEl) {
-        boardEl.addEventListener('mousedown', function (e) {
-            if (e.button !== 0) {
-                pmdbgLog('non_left_mousedown_blocked', { button: e.button });
-                e.preventDefault();
-                e.stopPropagation();
-            }
-        }, true);
+        boardEl.addEventListener(
+            'mousedown',
+            function (e) {
+                if (e.button !== 0) {
+                    pmdbgLog('non_left_mousedown_blocked', { button: e.button });
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            },
+            true,
+        );
     }
 
     // Keyboard shortcut: N = new position (ignored while typing in inputs).
@@ -645,13 +690,21 @@ function initTrainer() {
 
         boardSizeBtn.addEventListener('click', function () {
             const maximized = !document.body.classList.contains('board-max');
-            try { localStorage.setItem('premoveTrainerBoardMax', maximized ? '1' : '0'); } catch (e) { /* ignore */ }
+            try {
+                localStorage.setItem('premoveTrainerBoardMax', maximized ? '1' : '0');
+            } catch (e) {
+                /* ignore */
+            }
             pmdbgLog('board_size_toggled', { maximized });
             applyBoardSize(maximized);
         });
 
         let startMaximized = false;
-        try { startMaximized = localStorage.getItem('premoveTrainerBoardMax') === '1'; } catch (e) { /* ignore */ }
+        try {
+            startMaximized = localStorage.getItem('premoveTrainerBoardMax') === '1';
+        } catch (e) {
+            /* ignore */
+        }
         if (startMaximized) applyBoardSize(true);
     }
 
@@ -668,7 +721,12 @@ function initTrainer() {
 
     const scenarioSelect = document.getElementById('scenarioSelect');
     if (scenarioSelect) {
-        currentScenario = scenarioSelect.value === 'resetMate' ? 'resetMate' : (scenarioSelect.value === 'customFen' ? 'customFen' : 'kq');
+        currentScenario =
+            scenarioSelect.value === 'resetMate'
+                ? 'resetMate'
+                : scenarioSelect.value === 'customFen'
+                  ? 'customFen'
+                  : 'kq';
         updateScenarioVideo();
         scenarioSelect.addEventListener('change', function () {
             setScenario(this.value);

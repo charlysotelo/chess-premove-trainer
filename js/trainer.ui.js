@@ -42,7 +42,7 @@ function renderPremoveHighlights() {
     removeHighlights();
     if (premoves.length === 0) return;
 
-    const toSquares = new Set(premoves.map(pm => pm.to));
+    const toSquares = new Set(premoves.map((pm) => pm.to));
     const headSquares = new Set();
     for (const pm of premoves) {
         if (!toSquares.has(pm.from)) headSquares.add(pm.from);
