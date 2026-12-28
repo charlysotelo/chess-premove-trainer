@@ -11,13 +11,19 @@ finish the mate in time is to queue your next moves while Black is still
 
 - White starts with 5 seconds (adjustable). Black has a long clock and plays a
   uniformly random legal move after a short delay (1 second by default).
-- Drag a White piece **during Black's turn** to queue a premove. Queued moves
+- Move a White piece **during Black's turn** to queue a premove. Queued moves
   are drawn on the board as if already played, with the starting square
   highlighted yellow and the destination squares red.
 - You can chain several premoves. Each one fires the instant it becomes your
   turn, costing 0.1 seconds of clock. If a queued move turns out to be illegal
   in the real position, the whole queue is dropped.
-- Drag during your own turn to play a normal move.
+- Move during your own turn to play a normal move.
+- Move pieces either way, like chess.com: drag them, or click a piece and then
+  click the square it should go to. The picked piece's square turns yellow and
+  its moves show as dots (rings on captures). On your turn the dots are the
+  legal moves; during Black's turn they're where the piece could go on the
+  premoved board, ignoring checks. Click the piece again, or anywhere off the
+  board, to drop the selection.
 - Mate before your flag falls to win. Running out of time is a loss, or a draw
   if the other side has no mating material. Stalemate, insufficient material,
   threefold repetition and the 50-move rule are draws.
@@ -40,7 +46,7 @@ be in check, and the position can't already be over.
   slider mid-game resets that clock; after a game ends it applies to the next
   position.
 - **Black move delay:** how long Black waits before replying, 0.1 to 3 seconds.
-- **Right-click the board:** cancel all queued premoves.
+- **Right-click the board:** cancel all queued premoves (and any selected piece).
 - **N** or **New Position:** start a new position in the current scenario.
 - **Maximize board:** enlarge the board to fill the window (remembered across
   visits).

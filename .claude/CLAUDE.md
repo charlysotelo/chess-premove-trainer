@@ -45,10 +45,11 @@ later files use globals defined in earlier ones (no modules, no imports):
    K+R vs K, "reset mate" random back-rank setup, custom FEN loading and
    validation) and FEN⇄position helpers.
 4. `js/trainer.ui.js` — DOM/board rendering only (status text, timer display,
-   highlight classes, the premove preview board position). No game-state
-   mutation happens here.
+   highlight classes, the premove preview board position, the click-to-move
+   selection and its move-hint dots). No game-state mutation happens here.
 5. `js/trainer.engine.js` — the actual engine: chessboard.js event handlers
-   (`onDragStart`/`onDrop`/`onSnapEnd`), the premove queue, timers, and
+   (`onDragStart`/`onDrop`/`onSnapEnd`), click-to-move (`clickMove`, sharing
+   `applyUserMove` with drops), the premove queue, timers, and
    `initTrainer()`, which wires up all the DOM controls and boots the app on
    `DOMContentLoaded`.
 
@@ -58,7 +59,9 @@ charlysotelo.github.io (same origin), so the theme carries across the sites.
 
 `css/trainer.css` holds all styling, including the square highlight classes
 (`square-real-highlight`, `square-premove-dest-highlight`) applied by
-`renderPremoveHighlights()`.
+`renderPremoveHighlights()`, and the selection/move-hint classes
+(`square-selected-highlight`, `square-hint-move`, `square-hint-capture`)
+applied by `renderSelectionHighlight()`.
 
 ## Conventions
 

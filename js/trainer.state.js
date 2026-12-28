@@ -29,3 +29,10 @@ let gameActive = false;
 let gameGeneration = 0;
 let dragStartedInGame = 0;
 let stats = { wins: 0, losses: 0, draws: 0, bestRemaining: null };
+// Click-to-move: the White square picked by a first click (null when none),
+// whether the current drag began on that already-selected square (so a second
+// click on it deselects), and when the board last saw a touch (to ignore the
+// mouse events browsers synthesize after a tap).
+let selectedSquare = null;
+let dragStartedOnSelected = false;
+let lastBoardTouchMs = -Infinity;

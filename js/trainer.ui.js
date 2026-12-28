@@ -160,3 +160,57 @@ function setCustomFenError(message) {
     el.style.display = 'block';
     el.textContent = message;
 }
+
+// Click-to-move selection and chess.com-style move hints: the picked square
+// gets a fill, every square it can move to gets a small dot (or a ring around
+// the edge when there's a piece to capture). Kept on classes of their own so
+// renderPremoveHighlights() never clears them. Shown while a piece is selected
+// by click and while it is being dragged (onDragStart selects it).
+function renderSelectionHighlight() {
+    const $squares = $('#board .square-55d63');
+    $squares.removeClass('square-selected-highlight square-hint-move square-hint-capture');
+    if (!selectedSquare) return;
+
+    $('#board .square-' + selectedSquare).addClass('square-selected-highlight');
+    for (const hint of getMoveHints(selectedSquare)) {
+        $('#board .square-' + hint.to).addClass(hint.capture ? 'square-hint-capture' : 'square-hint-move');
+    }
+}
+
+// Target squares for the White piece on `square` of the displayed board.
+// - Normal move (White to move, nothing queued): chess.js's legal moves.
+// - Premove (Black to move, or moves already queued): the board shows the
+//   premove preview, and what will be legal depends on Black's reply, so hint
+//   the piece's pseudo-legal moves on that preview with White to move —
+//   ignoring checks, no castling or en passant. Drag can still premove to any
+//   square; these are hints, not limits.
+// Read-only: works on a scratch Chess instance, never on `game`.
+function getMoveHints(square) {
+    if (!board) return [];
+    const pos = board.position();
+    let moves = [];
+    try {
+        if (game.turn() === 'w' && premoves.length === 0) {
+            moves = game.moves({ square, verbose: true });
+        } else {
+            const placement = Chessboard.objToFen(pos);
+            const scratch = new Chess();
+            if (!placement || !scratch.load(placement + ' w - - 0 1')) return [];
+            moves = scratch.moves({ square, verbose: true, legal: false });
+        }
+    } catch (e) {
+        pmdbgWarn('move_hints_failed', { square, error: String(e && (e.message || e)) });
+        return [];
+    }
+
+    // Promotions list the same square four times; a ring marks any square
+    // with a piece on it as displayed (captures), a dot the rest.
+    const seen = new Set();
+    const hints = [];
+    for (const m of moves) {
+        if (seen.has(m.to)) continue;
+        seen.add(m.to);
+        hints.push({ to: m.to, capture: !!pos[m.to] });
+    }
+    return hints;
+}

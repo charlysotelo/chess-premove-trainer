@@ -346,6 +346,41 @@ h1 {
 .square-premove-dest-highlight {
     box-shadow: inset 0 0 0 999px rgba(244, 67, 54, 0.45);
 }
+/* Click-to-move / drag: the picked piece's square, in chess.com's yellow.
+   Declared last (and with the #board id) so it wins over the premove colors
+   and chessboard.js's own drag-source glow. */
+#board .square-selected-highlight {
+    box-shadow: inset 0 0 0 999px rgba(255, 255, 51, 0.5);
+}
+/* Move hints, chess.com-style: a small dot on an empty target square, a ring
+   around the edge of a square with a piece to capture. Drawn on a
+   pseudo-element over the square; pointer-events: none keeps clicks landing
+   on the square itself. */
+#board .square-hint-move::after,
+#board .square-hint-capture::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    border-radius: 50%;
+}
+#board .square-hint-move::after {
+    left: 50%;
+    top: 50%;
+    width: 33%;
+    height: 33%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.14);
+}
+#board .square-hint-capture::after {
+    inset: 0;
+    background: radial-gradient(
+        circle closest-side,
+        transparent 82%,
+        rgba(0, 0, 0, 0.14) 83%,
+        rgba(0, 0, 0, 0.14) 99%,
+        transparent 100%
+    );
+}
 
 .board-toolbar {
     display: flex;
