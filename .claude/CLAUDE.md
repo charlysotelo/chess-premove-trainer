@@ -52,6 +52,10 @@ later files use globals defined in earlier ones (no modules, no imports):
    `initTrainer()`, which wires up all the DOM controls and boots the app on
    `DOMContentLoaded`.
 
+`js/theme.js` loads before them and only handles the light/dark toggle in the
+header. It stores the choice under the same `theme` localStorage key as
+charlysotelo.github.io (same origin), so the theme carries across the sites.
+
 `css/trainer.css` holds all styling, including the square highlight classes
 (`square-real-highlight`, `square-premove-dest-highlight`) applied by
 `renderPremoveHighlights()`.
