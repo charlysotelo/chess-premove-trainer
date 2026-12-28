@@ -65,8 +65,10 @@ The libraries load from public CDNs, so you need a network connection.
 
 ```
 index.html               Page markup; loads the CDN libraries and the app scripts in order
-css/trainer.css          All styling, including the square highlight classes
+css/trainer.css          All styling: theme colors (matching charlysotelo.github.io), layout, board
+                         colors and the square highlight classes
 img/chesspieces/         Chess piece images used by the board
+js/theme.js              Light/dark theme toggle, shared with charlysotelo.github.io
 js/trainer.state.js      Shared game state (plain top-level variables)
 js/trainer.pmdbg.js      Opt-in debug logging
 js/trainer.scenarios.js  Position generation, custom FEN validation, FEN helpers
