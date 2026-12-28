@@ -69,6 +69,48 @@ If it's a real move: clear any queued premoves (a manual real-time move
 supersedes the queue), attempt `game.move(...)`, and on success schedule
 Black's reply via `scheduleBlackMove()`.
 
+### Click-to-move
+
+Click-to-move (click a White piece, then click the target square) runs on
+top of the drag handlers rather than beside them:
+
+- A press on a White piece still starts a chessboard.js drag. `onDragStart`
+  marks the piece selected (`selectedSquare`); if the press is released on
+  the same square, `onDrop(source, source)` leaves it selected — unless it
+  was already selected (`dragStartedOnSelected`), in which case that second
+  click deselects it. A real drag or a drop off the board clears it.
+- The second click is handled by a capture-phase `mousedown`/`touchstart`
+  listener on `#board` (`onBoardPressCapture` in `initTrainer()`). With a
+  piece selected, a press on an empty or Black square is swallowed before
+  chessboard.js sees it and becomes `clickMove(selected, square)`. Presses on
+  White pieces fall through, so chessboard.js drags them and `onDragStart`
+  reselects. A press anywhere off the board deselects.
+- `clickMove()` and `onDrop()` share `applyUserMove()`, which queues a premove
+  or plays a real move. The click decides premove vs. real move *at the second
+  click*: premove if it's Black's turn **or** moves are already queued (the
+  board then shows the preview, so the click is relative to it). Unlike a
+  drop, a click has no snap animation to wait for, so it repaints with
+  `syncBoardDisplay(false)` right away (not animated, so a drag started just
+  after can't race an animation).
+- Phones follow a tap with a synthesized `mousedown`. chessboard.js would
+  start a second drag from it, which would read as the "second click" and
+  deselect the piece just tapped, so `mousedown`s within 800ms of a board
+  touch are swallowed.
+- `syncBoardDisplay()` re-checks the selection after every repaint (a Black
+  capture, an executed premove or game over can take the piece away) and
+  redraws it, which also restores it after `board.resize()` rebuilds the
+  squares. `resetBoard()`, the custom-FEN prompt and right-click clear it.
+
+The selected square and the move hints are drawn by
+`renderSelectionHighlight()` / `getMoveHints()` in `js/trainer.ui.js`, on
+their own classes (`square-selected-highlight`, `square-hint-move`,
+`square-hint-capture`) so `renderPremoveHighlights()` never clears them. They
+show while a piece is selected by click and while it's being dragged. On
+White's turn with nothing queued the hints are chess.js's legal moves; for a
+premove they're the piece's pseudo-legal moves on the displayed preview with
+White to move (no checks, castling or en passant), computed on a scratch
+`Chess` instance. They're hints only — a drag can still premove to any square.
+
 ### `onSnapEnd()`
 Normally snaps the board back to `game.fen()` after a drag animation. But if
 premoves are queued (regardless of whose turn it is — the turn can flip to

@@ -56,6 +56,70 @@ function syncBoardDisplay(animate) {
     } else {
         board.position(game.fen(), animate === true);
     }
+
+    // The position just changed under any click-to-move selection (a Black
+    // move captured the piece, a premove moved it, the game ended), and a
+    // resize rebuilds the squares — so re-check it and redraw its highlight.
+    if (selectedSquare && !isSelectableSquare(selectedSquare)) {
+        clearSelection('selection_invalidated_by_board_sync');
+    } else {
+        renderSelectionHighlight();
+    }
+}
+
+// ---------- Click-to-move (click a piece, then click a square) ----------
+// Coexists with drag: a press on a White piece still starts a chessboard.js
+// drag, and onDragStart() marks that piece selected. Releasing on the same
+// square leaves it selected; the next press on an empty or Black square plays
+// selected -> that square (see onBoardPressCapture() in initTrainer()).
+
+// True if `square` holds a White piece on the board as displayed (the premove
+// preview when moves are queued, like drag) and moves can be played.
+function isSelectableSquare(square) {
+    if (!board || !isGameLive()) return false;
+    const piece = board.position()[square];
+    return !!piece && piece[0] === 'w';
+}
+
+function setSelection(square) {
+    if (selectedSquare === square) return;
+    selectedSquare = square;
+    pmdbgLog('click_select', { square });
+    renderSelectionHighlight();
+}
+
+function clearSelection(reason) {
+    if (!selectedSquare) return;
+    pmdbgLog('click_deselect', { reason, square: selectedSquare });
+    selectedSquare = null;
+    renderSelectionHighlight();
+}
+
+// Second click of a click-to-move: play or queue selected -> target.
+function clickMove(source, target) {
+    clearSelection('click_move');
+
+    if (!isGameLive()) {
+        pmdbgLog('click_move_ignored_game_not_live', { source, target });
+        return;
+    }
+
+    const currentTurn = game.turn();
+    // Decided at the second click, like chess.com: a piece picked during
+    // Black's turn plays a normal move if it's White's turn by then. But with
+    // moves already queued the board shows the premove preview, so the click
+    // is relative to it and must join the queue (drag gets the same effect
+    // from dragStartedOnTurn).
+    const treatAsPremove = currentTurn === 'b' || premoves.length > 0;
+    pmdbgLog('click_move', { source, target, currentTurn, treatAsPremove });
+
+    const result = applyUserMove(source, target, treatAsPremove);
+    if (result === 'premove') {
+        renderPremoveHighlights();
+    }
+    // No drag animation to wait for: repaint now. Not animated, so a drag
+    // started right after this click can't race a chessboard.js animation.
+    syncBoardDisplay(false);
 }
 
 // True while moves can still be played: a position is loaded, nobody has
@@ -91,7 +155,11 @@ function onDragStart(source, piece) {
     // drag never fires onDrop/onSnapEnd, which would leave the flag stuck
     // and every board sync deferred forever.
     isDragging = true;
-    pmdbgLog('drag_start', { source, piece, dragStartedOnTurn });
+    // A press on the already-selected piece that ends on the same square is
+    // the "click it again" that deselects it (handled in onDrop).
+    dragStartedOnSelected = selectedSquare === source;
+    setSelection(source);
+    pmdbgLog('drag_start', { source, piece, dragStartedOnTurn, dragStartedOnSelected });
 
     return true;
 }
@@ -105,8 +173,16 @@ function onDrop(source, target) {
         }
     })();
 
+    // Press and release on the same square is a click: the first one leaves
+    // the piece selected for click-to-move, a second one deselects it.
+    if (source === target) {
+        if (dragStartedOnSelected) clearSelection('clicked_selected_piece_again');
+        return 'snapback';
+    }
+
+    // A real drag (or a drop off the board) ends any selection.
+    clearSelection('drag_drop');
     if (!target || target === 'offboard') return 'snapback';
-    if (source === target) return 'snapback';
 
     // The game can end while a piece is in the air (a clock flags, or the
     // player starts a new position). Without this check the drop would still
@@ -126,25 +202,38 @@ function onDrop(source, target) {
         dragHeldMs: Math.round(pmdbgNowMs() - (dragStartedAtMs || pmdbgNowMs())),
     });
 
-    if (treatAsPremove) {
-        const currentPos = board.position();
-        const pieceAtSource = currentPos[source];
-        if (!pieceAtSource || pieceAtSource[0] !== 'w') return 'snapback';
+    const result = applyUserMove(source, target, treatAsPremove);
+    if (result === false) return 'snapback';
 
-        premoves.push({ from: source, to: target });
-        pmdbgLog('premove_queued', { from: source, to: target, queued: premoves.slice(-5) });
-
+    if (result === 'premove') {
         // Highlights only — the preview render happens in onSnapEnd, after
         // the drop's snap animation. Redrawing the board synchronously here
         // races that animation and can double-draw the dropped piece.
         renderPremoveHighlights();
+    }
+}
+
+// Shared by drag (onDrop) and click-to-move (clickMove): queue source->target
+// as a premove, or try it as a real move. Returns 'premove', 'move', or false
+// if refused. Leaves repainting the board to the caller, since a drop must
+// wait for its snap animation and a click must not.
+function applyUserMove(source, target, treatAsPremove) {
+    const currentTurn = game.turn();
+
+    if (treatAsPremove) {
+        const currentPos = board.position();
+        const pieceAtSource = currentPos[source];
+        if (!pieceAtSource || pieceAtSource[0] !== 'w') return false;
+
+        premoves.push({ from: source, to: target });
+        pmdbgLog('premove_queued', { from: source, to: target, queued: premoves.slice(-5) });
 
         if (currentTurn === 'w' && !game.game_over()) {
             pmdbgLog('premove_drop_turn_flipped_to_white_execute_now');
             scheduleAutoPremoveExecution(0);
         }
 
-        return;
+        return 'premove';
     }
 
     clearPremoves('real_move_attempt', { removeHighlights: true, snapBoard: false });
@@ -158,12 +247,12 @@ function onDrop(source, target) {
         });
     } catch (e) {
         pmdbgWarn('real_move_threw', { source, target, error: String(e && (e.message || e)) });
-        return 'snapback';
+        return false;
     }
 
     if (move === null) {
         pmdbgLog('real_move_illegal', { source, target });
-        return 'snapback';
+        return false;
     }
 
     pmdbgLog('real_move_played', { san: move && move.san, from: move && move.from, to: move && move.to });
@@ -175,6 +264,8 @@ function onDrop(source, target) {
     if (!game.game_over()) {
         scheduleBlackMove();
     }
+
+    return 'move';
 }
 
 function onSnapEnd() {
@@ -539,6 +630,7 @@ function stopClocks() {
 function showCustomFenPrompt() {
     stopClocks();
     clearPremoves('custom_fen_prompt', { removeHighlights: true, snapBoard: false });
+    clearSelection('custom_fen_prompt');
     gameActive = false;
     game.clear();
     syncBoardDisplay(false);
@@ -550,6 +642,7 @@ function resetBoard() {
     stopClocks();
     gameGeneration += 1;
     clearPremoves('resetBoard', { removeHighlights: true, snapBoard: false });
+    clearSelection('resetBoard');
     moveHistory = [];
     resultRecorded = false;
 
@@ -673,6 +766,7 @@ function initTrainer() {
         if (!onBoard && !onDraggedPiece) return;
 
         e.preventDefault();
+        clearSelection('user_right_click');
         if (premoves.length > 0) {
             clearPremoves('user_right_click', { removeHighlights: true, snapBoard: true });
             updateTimerDisplay();
@@ -683,20 +777,74 @@ function initTrainer() {
     // which pairs with the context menu to leave a phantom drag behind.
     // Swallow right/middle-button presses before they reach its handlers
     // (capture phase runs before the descendants' delegated listeners).
+    //
+    // The same capture-phase listener (for mousedown and touchstart) runs
+    // click-to-move: with a piece selected, a press on an empty or Black
+    // square is the second click, so it plays the move and is swallowed
+    // before chessboard.js sees it. Presses on White pieces pass through:
+    // chessboard.js starts its drag and onDragStart() (re)selects the piece.
     const boardEl = document.getElementById('board');
     if (boardEl) {
-        boardEl.addEventListener(
-            'mousedown',
-            function (e) {
+        const onBoardPressCapture = function (e) {
+            const swallow = function () {
+                e.preventDefault();
+                e.stopPropagation();
+            };
+
+            if (e.type === 'touchstart') {
+                lastBoardTouchMs = pmdbgNowMs();
+                if (e.touches && e.touches.length > 1) return;
+            } else {
                 if (e.button !== 0) {
                     pmdbgLog('non_left_mousedown_blocked', { button: e.button });
-                    e.preventDefault();
-                    e.stopPropagation();
+                    swallow();
+                    return;
                 }
-            },
-            true,
-        );
+                // Mobile browsers follow a tap with a synthesized mousedown.
+                // chessboard.js would start a second drag from it, and that
+                // second press-and-release would deselect the piece just tapped.
+                if (pmdbgNowMs() - lastBoardTouchMs < 800) {
+                    pmdbgLog('compat_mousedown_after_touch_blocked');
+                    swallow();
+                    return;
+                }
+            }
+
+            if (!selectedSquare) return;
+
+            const squareEl = e.target && e.target.closest ? e.target.closest('[data-square]') : null;
+            const square = squareEl ? squareEl.getAttribute('data-square') : null;
+            if (!square) {
+                clearSelection('press_off_squares');
+                return;
+            }
+            // Own piece (including the selected one): let chessboard.js drag it.
+            if (isSelectableSquare(square)) return;
+
+            swallow();
+            if (isSelectableSquare(selectedSquare)) {
+                clickMove(selectedSquare, square);
+            } else {
+                clearSelection('selected_piece_no_longer_movable');
+            }
+        };
+        boardEl.addEventListener('mousedown', onBoardPressCapture, true);
+        boardEl.addEventListener('touchstart', onBoardPressCapture, { capture: true, passive: false });
     }
+
+    // A press anywhere off the board drops the click-to-move selection. The
+    // piece chessboard.js is dragging (or snapping back) lives in <body>, so a
+    // press on it — like the mousedown a phone sends right after a tap — still
+    // counts as on the board.
+    const onPressOffBoard = function (e) {
+        if (!selectedSquare) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('#board')) return;
+        if (t && t.classList && t.classList.contains('piece-417db')) return;
+        clearSelection('press_off_board');
+    };
+    document.addEventListener('mousedown', onPressOffBoard);
+    document.addEventListener('touchstart', onPressOffBoard, { passive: true });
 
     // Keyboard shortcut: N = new position (ignored while typing in inputs).
     document.addEventListener('keydown', function (e) {
